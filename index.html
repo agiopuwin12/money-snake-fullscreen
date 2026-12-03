@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#06130d"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="./manifest.json"><link rel="apple-touch-icon" href="./icons/icon-192.png"><title>Money Snake</title><style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07110b;touch-action:none}body{position:fixed;inset:0}canvas{display:block;width:100vw;height:100vh;height:100dvh}</style></head>
+<body><canvas id="game"></canvas><script>
+(()=>{
+const c=document.getElementById('game'),g=c.getContext('2d');let W,H,cell,cols,rows,snake=[],rocks=[],food,dir={x:1,y:0},alive=true,paused=false,last=0,acc=0,speed=125,restart=0,score=0;
+const bg='#06130d',green='#78f29a',head='#d4ffe0',red='#ffcf57',stone='#496653',key=p=>p.x+','+p.y,inside=p=>p.x>=0&&p.y>=0&&p.x<cols&&p.y<rows;let foodKind='btc';
+function resize(){let d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);cols=Math.max(16,Math.floor(W/18));rows=Math.max(24,Math.floor(H/18));cell=Math.max(W/cols,H/rows);reset()}
+function blocked(p,body=true){return rocks.some(o=>o.x===p.x&&o.y===p.y)||(body&&snake.some(s=>s.x===p.x&&s.y===p.y))}
+function addRocks(n){let tries=0,added=0;while(added<n&&tries<n*100){tries++;let p={x:2+Math.floor(Math.random()*Math.max(1,cols-4)),y:4+Math.floor(Math.random()*Math.max(1,rows-6))};if(Math.abs(p.x-snake[0].x)<5&&Math.abs(p.y-snake[0].y)<5)continue;if(blocked(p)|| (food&&p.x===food.x&&p.y===food.y))continue;rocks.push(p);added++}}
+function placeFood(){let tries=0;do{food={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)};tries++}while(blocked(food)||rocks.some(o=>o.x===food.x&&o.y===food.y));foodKind=Math.random()<.58?'btc':'cash'}
+function reset(){paused=false;let x=Math.floor(cols/2),y=Math.floor(rows/2);snake=[{x,y},{x:x-1,y},{x:x-2,y},{x:x-3,y}];rocks=[];dir={x:1,y:0};score=0;speed=125;alive=true;addRocks(Math.max(10,Math.floor(cols*rows*.012)));placeFood();acc=0}
+function findNext(){let start=snake[0],q=[start],prev=new Map(),seen=new Set([key(start)]),ds=[{x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}],found=false;while(q.length){let p=q.shift();if(p.x===food.x&&p.y===food.y){found=true;break}for(let d of ds){let n={x:p.x+d.x,y:p.y+d.y},k=key(n);if(!inside(n)||seen.has(k)||rocks.some(o=>o.x===n.x&&o.y===n.y)||snake.slice(0,-1).some(s=>s.x===n.x&&s.y===n.y))continue;seen.add(k);prev.set(k,p);q.push(n)}}if(found){let cur=food,chain=[cur];while(key(cur)!==key(start)){cur=prev.get(key(cur));if(!cur)break;chain.push(cur)}if(chain.length>1){let n=chain[chain.length-2];return{x:n.x-start.x,y:n.y-start.y}}}let best=null,dist=Infinity;for(let d of ds){let n={x:start.x+d.x,y:start.y+d.y};if(!inside(n)||rocks.some(o=>o.x===n.x&&o.y===n.y)||snake.slice(0,-1).some(s=>s.x===n.x&&s.y===n.y))continue;let z=Math.abs(n.x-food.x)+Math.abs(n.y-food.y);if(z<dist){dist=z;best=d}}return best||{x:0,y:0}}
+function tick(){let d=findNext();if(d.x||d.y)dir=d;let h={x:snake[0].x+dir.x,y:snake[0].y+dir.y},eat=h.x===food.x&&h.y===food.y;if(!inside(h)||rocks.some(o=>o.x===h.x&&o.y===h.y)||snake.slice(0,eat?snake.length:snake.length-1).some(p=>p.x===h.x&&p.y===h.y)){alive=false;restart=performance.now()+1200;return}snake.unshift(h);if(eat){score++;placeFood();speed=Math.max(68,speed-1);if(score%5===0)addRocks(Math.max(2,Math.floor(cols*rows*.0025)))}else snake.pop()}
+function box(x,y,w,h,r,color){g.fillStyle=color;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
+function draw(){
+ g.fillStyle=bg;g.fillRect(0,0,W,H);
+ // Subtle finance-themed pattern across the entire board.
+ g.save();g.textAlign='center';g.textBaseline='middle';
+ g.font=`700 ${Math.max(15,cell*.62)}px system-ui`;
+ g.fillStyle='rgba(105,210,135,.075)';
+ for(let y=cell*1.5;y<H+cell*2;y+=cell*3){
+   for(let x=cell*1.5;x<W+cell*2;x+=cell*3){
+     g.fillText('$',x,y);
+   }
+ }
+ g.restore();
+ g.strokeStyle='rgba(111,190,132,.13)';g.lineWidth=1;g.beginPath();
+ for(let x=0;x<=cols;x++){g.moveTo(x*cell,0);g.lineTo(x*cell,H)}
+ for(let y=0;y<=rows;y++){g.moveTo(0,y*cell);g.lineTo(W,y*cell)}g.stroke();
+
+ // Top subscription banner.
+ g.textAlign='center';g.textBaseline='top';
+ g.font=`900 ${Math.max(15,Math.min(23,W*.055))}px system-ui`;
+ g.fillStyle='#eaffef';g.shadowColor='#65f28b';g.shadowBlur=13;
+ g.fillText('PLEASE SUBSCRIBE',W/2,Math.max(9,H*.012));g.shadowBlur=0;
+
+ // One real pause/play button in the top-right corner.
+ const iconY=Math.max(11,H*.014)+2, iconSize=Math.max(25,Math.min(34,W*.082));
+ const controlX=W-Math.max(10,W*.035)-iconSize, controlY=iconY;
+ g.save();g.translate(controlX,controlY);
+ g.strokeStyle='#b9efc5';g.fillStyle='rgba(100,220,135,.2)';
+ g.lineWidth=2;
+ g.beginPath();g.arc(iconSize/2,iconSize/2,iconSize*.47,0,Math.PI*2);g.fill();g.stroke();
+ g.fillStyle='#eaffef';
+ if(paused){
+   g.beginPath();g.moveTo(iconSize*.39,iconSize*.24);g.lineTo(iconSize*.72,iconSize*.5);g.lineTo(iconSize*.39,iconSize*.76);g.closePath();g.fill();
+ }else{
+   g.beginPath();g.roundRect(iconSize*.31,iconSize*.25,iconSize*.13,iconSize*.5,1);g.roundRect(iconSize*.56,iconSize*.25,iconSize*.13,iconSize*.5,1);g.fill();
+ }
+ g.restore();
+
+ // Obstacles styled as dark green financial blocks.
+ rocks.forEach(o=>{
+   let p=cell*.1,x=o.x*cell,y=o.y*cell;
+   box(x+p,y+p,cell-2*p,cell-2*p,cell*.2,stone);
+   g.fillStyle='rgba(213,255,220,.32)';g.textAlign='center';g.textBaseline='middle';
+   g.font=`800 ${cell*.52}px system-ui`;g.fillText('$',x+cell/2,y+cell/2);
+ });
+
+ // Food alternates between a Bitcoin coin and a dollar cash bundle.
+ let fx=food.x*cell,fy=food.y*cell,s=cell;
+ if(foodKind==='btc'){
+   g.save();g.shadowColor='#ffb52e';g.shadowBlur=cell*.65;
+   g.fillStyle='#f5a623';g.beginPath();g.arc(fx+s/2,fy+s/2,s*.39,0,Math.PI*2);g.fill();
+   g.shadowBlur=0;g.strokeStyle='#ffe19a';g.lineWidth=Math.max(1,cell*.055);
+   g.beginPath();g.arc(fx+s/2,fy+s/2,s*.31,0,Math.PI*2);g.stroke();
+   g.fillStyle='#fff4d3';g.textAlign='center';g.textBaseline='middle';
+   g.font=`900 ${s*.49}px system-ui`;g.fillText('₿',fx+s/2,fy+s*.52);g.restore();
+ }else{
+   g.save();g.shadowColor='#5ee58c';g.shadowBlur=cell*.5;
+   box(fx+s*.09,fy+s*.23,s*.82,s*.54,s*.09,'#168a4b');g.shadowBlur=0;
+   g.strokeStyle='#a9f5bd';g.lineWidth=Math.max(1,cell*.045);
+   g.strokeRect(fx+s*.15,fy+s*.28,s*.7,s*.44);
+   g.fillStyle='#d7ffe2';g.textAlign='center';g.textBaseline='middle';
+   g.font=`900 ${s*.43}px system-ui`;g.fillText('$',fx+s/2,fy+s*.51);g.restore();
+ }
+
+ // Glowing green snake.
+ snake.forEach((p,i)=>{
+   let pad=cell*.085,x=p.x*cell+pad,y=p.y*cell+pad,z=cell-2*pad;
+   g.shadowColor=i===0?green:'transparent';g.shadowBlur=i===0?cell*.55:0;
+   box(x,y,z,z,cell*.25,i===0?head:green);g.shadowBlur=0;
+   if(i===0){
+     g.fillStyle='#10351d';
+     for(let [a,b] of (dir.x!==0?[[.68,.32],[.68,.68]]:[[.32,.32],[.68,.32]])){
+       g.beginPath();g.arc(x+z*a,y+z*b,Math.max(1.5,cell*.065),0,Math.PI*2);g.fill()
+     }
+   }
+ });
+ if(paused&&alive){
+   g.fillStyle='rgba(0,0,0,.32)';g.fillRect(0,0,W,H);
+   g.fillStyle='#eaffef';g.textAlign='center';g.textBaseline='middle';
+   g.font=`800 ${Math.max(20,Math.min(29,W*.075))}px system-ui`;
+   g.fillText('PAUSED',W/2,H/2);
+ }
+ if(!alive){
+   g.fillStyle='rgba(0,0,0,.4)';g.fillRect(0,0,W,H);
+   g.fillStyle='#eaffef';g.textAlign='center';g.textBaseline='middle';
+   g.font=`700 ${Math.max(18,Math.min(27,W*.07))}px system-ui`;
+   g.fillText('NEW ROUND',W/2,H/2)
+ }
+}
+function frame(t){if(!last)last=t;let dt=Math.min(50,t-last);last=t;if(alive&&!paused){acc+=dt;while(acc>=speed){tick();acc-=speed}}else if(!alive&&t>=restart)reset();draw();requestAnimationFrame(frame)}
+function togglePause(e){
+ const rect=c.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
+ const size=Math.max(25,Math.min(34,W*.082)),top=Math.max(11,H*.014)+2,left=W-Math.max(10,W*.035)-size;
+ if(x>=left-10&&x<=left+size+10&&y>=top-10&&y<=top+size+10){
+   if(alive){paused=!paused;acc=0}
+   else {reset()}
+   e.preventDefault();
+ }
+}
+c.addEventListener('pointerdown',togglePause);
+addEventListener('resize',resize);addEventListener('orientationchange',()=>setTimeout(resize,100));resize();requestAnimationFrame(frame);
+if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
+})();
+</script></body></html>
